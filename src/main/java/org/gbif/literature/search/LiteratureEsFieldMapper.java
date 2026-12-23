@@ -76,9 +76,11 @@ public class LiteratureEsFieldMapper implements EsFieldMapper<LiteratureSearchPa
           .put("topics", LiteratureTopic.values().length)
           .build();
 
+  /** Default search sort: created desc, then id asc tie-breaker for stable paging. */
   private static final SortOptions[] SORT =
       new SortOptions[] {
-        SortOptions.of(s -> s.field(f -> f.field("created").order(SortOrder.Desc)))
+        SortOptions.of(s -> s.field(f -> f.field("created").order(SortOrder.Desc))),
+        SortOptions.of(s -> s.field(f -> f.field("id").order(SortOrder.Asc)))
       };
 
   /** Stable sort for export: created desc, then id asc tie-breaker for search_after. */

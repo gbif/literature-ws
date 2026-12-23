@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import co.elastic.clients.elasticsearch._types.FieldValue;
+import co.elastic.clients.elasticsearch._types.SortOrder;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.search.HighlighterEncoder;
 
@@ -160,6 +161,28 @@ class EsSearchRequestBuilderTest {
     SearchRequest uiRequest = builder.buildSearchRequest(facetedSearchRequest(), INDEX);
 
     assertEquals(HighlighterEncoder.Html, uiRequest.highlight().encoder());
+  }
+
+  @Test
+  void buildSearchRequest_defaultSortEndsWithId() {
+    SearchRequest request = builder.buildSearchRequest(new LiteratureSearchRequest(), INDEX);
+
+    assertEquals(2, request.sort().size());
+    assertEquals("created", request.sort().get(0).field().field());
+    assertEquals(SortOrder.Desc, request.sort().get(0).field().order());
+    assertEquals("id", request.sort().get(1).field().field());
+    assertEquals(SortOrder.Asc, request.sort().get(1).field().order());
+  }
+
+  @Test
+  void buildSearchRequest_relevanceSortEndsWithId() {
+    SearchRequest request = builder.buildSearchRequest(facetedSearchRequest(), INDEX);
+
+    assertEquals(2, request.sort().size());
+    assertTrue(request.sort().get(0).isScore());
+    assertEquals(SortOrder.Desc, request.sort().get(0).score().order());
+    assertEquals("id", request.sort().get(1).field().field());
+    assertEquals(SortOrder.Asc, request.sort().get(1).field().order());
   }
 
   private static LiteratureSearchRequest facetedSearchRequest() {

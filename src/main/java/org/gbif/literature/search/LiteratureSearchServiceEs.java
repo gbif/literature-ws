@@ -37,6 +37,7 @@ public class LiteratureSearchServiceEs implements LiteratureSearchService {
   private final LiteratureEsResponseParser esResponseParser;
   private final EsSearchRequestBuilder<LiteratureSearchParameter> esSearchRequestBuilder;
   private final String index;
+  // Must not be greater than the index setting index.max_result_window
   private final int maxResultWindow;
 
   public LiteratureSearchServiceEs(
@@ -45,6 +46,9 @@ public class LiteratureSearchServiceEs implements LiteratureSearchService {
       SearchResultConverter<LiteratureSearchResult> searchResultConverter,
       EsSearchRequestBuilder<LiteratureSearchParameter> esSearchRequestBuilder,
       EsFieldMapper<LiteratureSearchParameter> esFieldMapper) {
+    if (esClientConfigProperties.getMaxResultWindow() < 1) {
+      throw new IllegalArgumentException("elasticsearch.maxResultWindow must be at least 1");
+    }
     this.index = esClientConfigProperties.getIndex();
     this.maxResultWindow = esClientConfigProperties.getMaxResultWindow();
     this.elasticsearchClient = elasticsearchClient;
@@ -60,14 +64,7 @@ public class LiteratureSearchServiceEs implements LiteratureSearchService {
 
   private org.gbif.api.model.common.search.SearchResponse<LiteratureSearchResult, LiteratureSearchParameter> searchInternal(
       LiteratureSearchRequest literatureSearchRequest) {
-    int limit = literatureSearchRequest.getLimit();
-    long offset = literatureSearchRequest.getOffset();
-    boolean offsetExceeded = false;
-
-    if (limit + offset >= maxResultWindow) {
-      literatureSearchRequest.setOffset(maxResultWindow - limit);
-      offsetExceeded = true;
-    }
+    checkResultWindow(literatureSearchRequest);
 
     try {
       SearchRequest searchRequest =
@@ -75,16 +72,27 @@ public class LiteratureSearchServiceEs implements LiteratureSearchService {
       co.elastic.clients.elasticsearch.core.SearchResponse<Object> esResponse =
           elasticsearchClient.search(searchRequest, Object.class);
 
-      org.gbif.api.model.common.search.SearchResponse<LiteratureSearchResult, LiteratureSearchParameter> response =
-          esResponseParser.buildSearchResponse(esResponse, literatureSearchRequest);
-
-      if (offsetExceeded) {
-        response.setOffset(offset);
-      }
-
-      return response;
+      return esResponseParser.buildSearchResponse(esResponse, literatureSearchRequest);
     } catch (IOException ex) {
       throw new RuntimeException(ex);
+    }
+  }
+
+  /** Rejects requests that page beyond the max result window, mapped to a 400 response. */
+  private void checkResultWindow(LiteratureSearchRequest literatureSearchRequest) {
+    long offset = literatureSearchRequest.getOffset();
+    long limit = literatureSearchRequest.getLimit();
+    // Same as offset + limit > maxResultWindow, but can't overflow with a very large offset
+    if (offset > maxResultWindow - limit) {
+      throw new IllegalArgumentException(
+          "Max offset exceeded: offset + limit must not be greater than "
+              + maxResultWindow
+              + " (was "
+              + offset
+              + " + "
+              + limit
+              + "). Narrow the search with filters, or export the search results with"
+              + " /literature/export.");
     }
   }
 
