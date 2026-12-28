@@ -329,7 +329,13 @@ public class LiteratureResource {
 
   @Operation(
       summary = "Search literature",
-      description = "Full-text and parameterized search across all literature")
+      // 60,000 must match elasticsearch.maxResultWindow in production, and 100,000 must match
+      // literature.maxExportRecords
+      description =
+          "Full-text and parameterized search across all literature.\n\n"
+              + "You will get an error if the offset + limit exceeds 60,000. To retrieve more results, "
+              + "narrow the search, or use the search export (`/literature/export`), which handles up to "
+              + "100,000 records.")
   @CommonSearchParameters
   @CommonParameters.HighlightParameter
   @Pageable.OffsetLimitParameters
@@ -350,7 +356,10 @@ public class LiteratureResource {
                   operationId = "getLiteratureById",
                   parameters = {@LinkParameter(name = "uuid", expression = "$response.body#/id")})
             }),
-        @ApiResponse(responseCode = "400", description = "Invalid search query", content = @Content)
+        @ApiResponse(
+            responseCode = "400",
+            description = "Invalid search query, or maximum offset exceeded",
+            content = @Content)
       })
   @GetMapping("search")
   public SearchResponse<LiteratureSearchResult, LiteratureSearchParameter> search(

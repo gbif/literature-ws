@@ -261,8 +261,9 @@ public class EsSearchRequestBuilder<P extends SearchParameter> {
         builder.sort(sort);
       }
     } else {
-      // Relevance sorting for text queries
+      // Relevance sorting for text queries, then id tie-breaker for stable paging
       builder.sort(s -> s.score(sc -> sc.order(SortOrder.Desc)));
+      builder.sort(s -> s.field(f -> f.field("id").order(SortOrder.Asc)));
     }
   }
 
